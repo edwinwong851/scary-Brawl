@@ -35,7 +35,10 @@
           <div id="attackStickKnob" class="stick-knob"></div>
           <div class="stick-label">AIM</div>
         </div>
-        <button id="superTapBtn" class="stick-knob" type="button">SUPER</button>
+        <button id="superTapBtn" class="super-tap super-joystick" type="button" aria-label="Aim and use super ability">
+          <span class="super-joystick-knob" aria-hidden="true"></span>
+          <span class="super-joystick-label">SUPER</span>
+        </button>
       </div>
     </div>
 
@@ -80,5 +83,6 @@
   </div>
 
   <script src="game.js"></script>
+  <script src="super-joystick.js"></script>
 </body>
 </html>

@@ -158,6 +158,60 @@ canvas {
   box-shadow: 0 12px 24px rgba(0,0,0,0.25);
 }
 
+.super-joystick {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  flex: 0 0 110px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid rgba(255, 209, 102, 0.55);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.34), rgba(15, 23, 42, 0.72) 70%);
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.25), inset 0 0 22px rgba(255, 209, 102, 0.12);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.super-joystick:active {
+  transform: none;
+}
+
+.super-joystick-knob {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(255, 255, 255, 0.62);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 28%, #fff1b8, #facc15 48%, #f97316);
+  box-shadow: 0 5px 16px rgba(249, 115, 22, 0.42);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: box-shadow 0.15s ease;
+}
+
+.super-joystick.is-ready .super-joystick-knob {
+  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.18), 0 0 22px rgba(250, 204, 21, 0.8);
+}
+
+.super-joystick-label {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  color: #fff7ed;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -331,10 +385,14 @@ button:active {
     height: 44px;
   }
 
-  .super-tap {
+  .super-joystick {
     width: 90px;
     height: 90px;
-    font-size: 12px;
-    radius:45px
+    flex-basis: 90px;
+  }
+
+  .super-joystick-knob {
+    width: 40px;
+    height: 40px;
   }
 }
