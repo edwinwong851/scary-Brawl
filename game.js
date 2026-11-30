@@ -47,7 +47,7 @@ const characterData = {
     color: "#f97316",
     speed: 250,
     health: 100,
-    shotDamage: 15,
+    shotDamage: 17.5,
     superDamage: 75
   },
   nova: {
@@ -55,8 +55,8 @@ const characterData = {
     color: "#67e8f9",
     speed: 350,
     health: 80,
-    shotDamage: 10,
-    superDamage: 50
+    shotDamage: 15,
+    superDamage: 55
   },
   titan: {
     name: "Titan",
@@ -187,7 +187,7 @@ function spawnEnemy() {
     speed: 200,
     color: "#fb7185",
     damage: 20,
-    fireCooldown: 1.0,
+    fireCooldown: 0.45,
     facingX: -1,
     facingY: 0
   };
