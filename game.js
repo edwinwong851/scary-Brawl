@@ -132,7 +132,6 @@ function wallHit(x, y, radius) {
   if (x - radius < mapBounds.x || x + radius > mapBounds.x + mapBounds.width || y - radius < mapBounds.y || y + radius > mapBounds.y + mapBounds.height) {
     return true;
   }
-
   for (const obstacle of obstacles) {
     if (circleIntersectsRect(x, y, radius, obstacle)) return true;
   }
@@ -146,10 +145,8 @@ function isBlocked(x, y, radius) {
 function moveEntity(entity, dx, dy, dt, speed) {
   const stepX = dx * speed * dt;
   const stepY = dy * speed * dt;
-
   const nextX = clamp(entity.x + stepX, mapBounds.x + entity.radius, mapBounds.x + mapBounds.width - entity.radius);
   if (!isBlocked(nextX, entity.y, entity.radius)) entity.x = nextX;
-
   const nextY = clamp(entity.y + stepY, mapBounds.y + entity.radius, mapBounds.y + mapBounds.height - entity.radius);
   if (!isBlocked(entity.x, nextY, entity.radius)) entity.y = nextY;
 }
@@ -197,39 +194,24 @@ function spawnEnemy() {
 }
 
 function createProjectile(owner, x, y, dirX, dirY, speed, damage, color, radius = 7, life = 1.8) {
-  projectiles.push({
-    owner,
-    x,
-    y,
-    vx: dirX * speed,
-    vy: dirY * speed,
-    radius,
-    damage,
-    color,
-    life
-  });
+  projectiles.push({ owner, x, y, vx: dirX * speed, vy: dirY * speed, radius, damage, color, life });
 }
 
 function resetGame() {
   projectiles.length = 0;
   particles.length = 0;
-
   player.x = mapBounds.x + 120;
   player.y = mapBounds.y + mapBounds.height / 2;
   player.health = player.maxHealth;
   player.superCharge = 0;
   player.attackCooldown = 1;
   player.superCooldown = 1;
-
   spawnEnemy();
   gameState = "playing";
-
   selectScreen.classList.add("hidden");
   selectScreen.style.display = "none";
-
   gameOverScreen.classList.add("hidden");
   gameOverScreen.style.display = "none";
-
   updateHud();
 }
 
@@ -242,41 +224,18 @@ function updateHud() {
 function useSuper() {
   if (gameState !== "playing") return;
   if (player.superCooldown > 0 || player.superCharge < 100) return;
-
   player.superCooldown = player.superDelay;
   player.superCharge = 0;
-
   const dirX = player.facingX || 1;
   const dirY = player.facingY || 0;
-  const launchX = player.x + dirX * 32;
-  const launchY = player.y + dirY * 32;
-
-  createProjectile(
-    "player",
-    launchX,
-    launchY,
-    dirX,
-    dirY,
-    820,
-    player.superDamage,
-    "#c084fc",
-    11,
-    0.9
-  );
-
+  createProjectile("player", player.x + dirX * 32, player.y + dirY * 32, dirX, dirY, 820, player.superDamage, "#c084fc", 11, 0.9);
   createParticles(player.x, player.y, "#c084fc", 18);
   updateHud();
 }
 
 function updatePlayer(dt) {
-  const keyboardX =
-    (keys["ArrowRight"] || keys["d"] ? 1 : 0) -
-    (keys["ArrowLeft"] || keys["a"] ? 1 : 0);
-
-  const keyboardY =
-    (keys["ArrowDown"] || keys["s"] ? 1 : 0) -
-    (keys["ArrowUp"] || keys["w"] ? 1 : 0);
-
+  const keyboardX = (keys["ArrowRight"] || keys["d"] ? 1 : 0) - (keys["ArrowLeft"] || keys["a"] ? 1 : 0);
+  const keyboardY = (keys["ArrowDown"] || keys["s"] ? 1 : 0) - (keys["ArrowUp"] || keys["w"] ? 1 : 0);
   const moveX = keyboardX + moveStickState.x;
   const moveY = keyboardY + moveStickState.y;
 
@@ -289,17 +248,13 @@ function updatePlayer(dt) {
 
   const aimX = attackStickState.x;
   const aimY = attackStickState.y;
-
   if (Math.abs(aimX) > 0.08 || Math.abs(aimY) > 0.08) {
     const length = Math.hypot(aimX, aimY) || 1;
     player.facingX = aimX / length;
     player.facingY = aimY / length;
-
     if (player.attackCooldown <= 0) {
       player.attackCooldown = player.shotDelay;
-      const shotX = player.x + player.facingX * 30;
-      const shotY = player.y + player.facingY * 30;
-      createProjectile("player", shotX, shotY, player.facingX, player.facingY, 620, player.shotDamage, "#facc15");
+      createProjectile("player", player.x + player.facingX * 30, player.y + player.facingY * 30, player.facingX, player.facingY, 620, player.shotDamage, "#facc15");
     }
   }
 
@@ -324,20 +279,13 @@ function updatePlayer(dt) {
 
 function updateEnemyAI(dt) {
   if (!enemy) return;
-
   const dx = player.x - enemy.x;
   const dy = player.y - enemy.y;
   const dist = Math.hypot(dx, dy) || 1;
-
   enemy.facingX = dx / dist;
   enemy.facingY = dy / dist;
-
-  if (dist > 120) {
-    moveEntity(enemy, enemy.facingX, enemy.facingY, dt, enemy.speed);
-  }
-
+  if (dist > 120) moveEntity(enemy, enemy.facingX, enemy.facingY, dt, enemy.speed);
   enemy.fireCooldown -= dt;
-
   if (dist < 420 && enemy.fireCooldown <= 0) {
     enemy.fireCooldown = 1.1;
     createProjectile("enemy", enemy.x + enemy.facingX * 30, enemy.y + enemy.facingY * 30, enemy.facingX, enemy.facingY, 420, enemy.damage, "#fb7185");
@@ -350,13 +298,11 @@ function updateProjectiles(dt) {
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     shot.life -= dt;
-
     if (wallHit(shot.x, shot.y, shot.radius)) {
       createParticles(shot.x, shot.y, shot.color, 8);
       projectiles.splice(i, 1);
       continue;
     }
-
     if (shot.owner === "player") {
       const hitEnemy = Math.hypot(shot.x - enemy.x, shot.y - enemy.y) <= shot.radius + enemy.radius;
       if (hitEnemy) {
@@ -376,10 +322,7 @@ function updateProjectiles(dt) {
         continue;
       }
     }
-
-    if (shot.life <= 0) {
-      projectiles.splice(i, 1);
-    }
+    if (shot.life <= 0) projectiles.splice(i, 1);
   }
 }
 
@@ -395,60 +338,49 @@ function updateParticles(dt) {
 
 function endGame(won) {
   if (gameState !== "playing") return;
-
   gameState = "gameover";
   gameOverScreen.classList.remove("hidden");
   gameOverScreen.style.display = "flex";
-
   finalStats.textContent = won ? "You won the arena!" : "Enemy wins this round.";
   updateHud();
 }
 
 function update(dt) {
   if (gameState !== "playing") return;
-
   updatePlayer(dt);
   updateEnemyAI(dt);
   updateProjectiles(dt);
   updateParticles(dt);
-
   if (player.health <= 0) endGame(false);
   if (enemy && enemy.health <= 0) endGame(true);
-
   updateHud();
 }
 
 function drawArena() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   const bgGradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
   bgGradient.addColorStop(0, "#0b1120");
   bgGradient.addColorStop(0.5, "#1f2937");
   bgGradient.addColorStop(1, "#0b1120");
   ctx.fillStyle = bgGradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-
   ctx.strokeStyle = "rgba(255,255,255,0.08)";
   ctx.lineWidth = 1;
-
   for (let x = 0; x < canvas.width; x += 40) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, canvas.width, x);
     ctx.stroke();
   }
-
   for (let y = 0; y < canvas.height; y += 40) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(0, y, canvas.height);
     ctx.stroke();
   }
-
   ctx.strokeStyle = "rgba(148,163,184,0.5)";
   ctx.lineWidth = 4;
   ctx.strokeRect(mapBounds.x, mapBounds.y, mapBounds.width, mapBounds.height);
-
   for (const obstacle of obstacles) {
     ctx.fillStyle = "rgba(96,165,250,0.18)";
     ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
@@ -457,38 +389,94 @@ function drawArena() {
   }
 }
 
+function drawTriangleFace(x, y, radius, angle, color, enemyStyle = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Outer faceted head: three triangles form a strong geometric face.
+  ctx.beginPath();
+  ctx.moveTo(radius * 1.05, 0);
+  ctx.lineTo(-radius * 0.78, -radius * 0.9);
+  ctx.lineTo(-radius * 0.78, radius * 0.9);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-radius * 0.78, -radius * 0.9);
+  ctx.lineTo(-radius * 0.78, radius * 0.9);
+  ctx.lineTo(-radius * 0.18, 0);
+  ctx.closePath();
+  ctx.fillStyle = enemyStyle ? "#c44e63" : "#ffd166";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(radius * 1.05, 0);
+  ctx.lineTo(-radius * 0.18, 0);
+  ctx.lineTo(-radius * 0.78, -radius * 0.9);
+  ctx.closePath();
+  ctx.fillStyle = enemyStyle ? "#a83f58" : "#fb923c";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(radius * 1.05, 0);
+  ctx.lineTo(-radius * 0.18, 0);
+  ctx.lineTo(-radius * 0.78, radius * 0.9);
+  ctx.closePath();
+  ctx.fillStyle = enemyStyle ? "#df6076" : "#facc15";
+  ctx.fill();
+
+  // Angular eyes.
+  ctx.fillStyle = "#fff7ed";
+  ctx.beginPath();
+  ctx.moveTo(radius * 0.15, -radius * 0.38);
+  ctx.lineTo(radius * 0.58, -radius * 0.16);
+  ctx.lineTo(radius * 0.12, -radius * 0.08);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(radius * 0.15, radius * 0.38);
+  ctx.lineTo(radius * 0.58, radius * 0.16);
+  ctx.lineTo(radius * 0.12, radius * 0.08);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pupils.
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(radius * 0.48, -radius * 0.2, radius * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(radius * 0.48, radius * 0.2, radius * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Small triangular nose/mouth details.
+  ctx.fillStyle = enemyStyle ? "#5f1d32" : "#7c2d12";
+  ctx.beginPath();
+  ctx.moveTo(radius * 0.72, 0);
+  ctx.lineTo(radius * 0.38, -radius * 0.12);
+  ctx.lineTo(radius * 0.38, radius * 0.12);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawPlayer() {
-  const p = player;
-
-  ctx.beginPath();
-  ctx.fillStyle = p.color;
-  ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.fillStyle = "#ffffff";
-  ctx.arc(p.x + 12, p.y - 6, 4, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.strokeStyle = "#dbeafe";
-  ctx.moveTo(p.x, p.y);
-  ctx.lineTo(p.x + p.facingX * 26, p.y + p.facingY * 26);
-  ctx.stroke();
+  const angle = Math.atan2(player.facingY, player.facingX);
+  drawTriangleFace(player.x, player.y, player.radius, angle, player.color, false);
 }
 
 function drawEnemy() {
   if (!enemy) return;
-
-  ctx.beginPath();
-  ctx.fillStyle = enemy.color;
-  ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
-  ctx.fill();
+  const angle = Math.atan2(enemy.facingY, enemy.facingX);
+  drawTriangleFace(enemy.x, enemy.y, enemy.radius, angle, enemy.color, true);
 
   ctx.beginPath();
   ctx.fillStyle = "rgba(255,255,255,0.25)";
   ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 14, enemy.radius * 2, 6);
-
   ctx.beginPath();
   ctx.fillStyle = "#22c55e";
   ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 14, (enemy.health / enemy.maxHealth) * enemy.radius * 2, 6);
@@ -514,7 +502,6 @@ function drawParticles() {
 
 function drawSuperBurst() {
   if (player.superCooldown > 0 || player.superCharge < 100) return;
-
   ctx.beginPath();
   ctx.strokeStyle = "rgba(103, 232, 249, 0.8)";
   ctx.lineWidth = 3;
@@ -529,7 +516,6 @@ function render() {
   drawEnemy();
   drawPlayer();
   drawSuperBurst();
-
   if (gameState === "gameover") {
     ctx.fillStyle = "rgba(0,0,0,0.4)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -549,10 +535,8 @@ function setupJoystick(target, knobEl, state, maxDistance = 52) {
     const y = dy * limited;
     const normalizedX = Math.abs(x) > 0.08 ? x / maxDistance : 0;
     const normalizedY = Math.abs(y) > 0.08 ? y / maxDistance : 0;
-
     state.x = normalizedX;
     state.y = normalizedY;
-
     knobEl.style.left = `${50 + x * 1.2}px`;
     knobEl.style.top = `${50 + y * 1.2}px`;
   }
@@ -564,11 +548,9 @@ function setupJoystick(target, knobEl, state, maxDistance = 52) {
     target.setPointerCapture(event.pointerId);
     updateJoystick(event.clientX, event.clientY);
   });
-
   target.addEventListener("pointermove", (event) => {
     if (event.pointerId === state.pointerId) updateJoystick(event.clientX, event.clientY);
   });
-
   target.addEventListener("pointerup", () => {
     state.active = false;
     state.pointerId = null;
@@ -577,7 +559,6 @@ function setupJoystick(target, knobEl, state, maxDistance = 52) {
     knobEl.style.left = "50%";
     knobEl.style.top = "50%";
   });
-
   target.addEventListener("pointercancel", () => {
     state.active = false;
     state.pointerId = null;
@@ -591,7 +572,6 @@ function setupJoystick(target, knobEl, state, maxDistance = 52) {
 function loop(timestamp) {
   const dt = Math.min((timestamp - lastTime) / 1000 || 0.016, 0.033);
   lastTime = timestamp;
-
   if (gameState === "playing") update(dt);
   render();
   requestAnimationFrame(loop);
@@ -644,7 +624,6 @@ document.addEventListener("pointerdown", (event) => {
   pointer.x = event.clientX - rect.left;
   pointer.y = event.clientY - rect.top;
   pointer.down = true;
-
   if (gameState === "playing") {
     const dx = pointer.x - player.x;
     const dy = pointer.y - player.y;
@@ -662,15 +641,13 @@ document.addEventListener("pointerup", () => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Shift") {
-    event.preventDefault();
+    event.preventEvent();
     useSuper();
   }
 });
 
 superTapBtn.addEventListener("click", () => {
-  if (gameState === "playing") {
-    useSuper();
-  }
+  if (gameState === "playing") useSuper();
 });
 
 setupJoystick(moveStick, moveKnob, moveStickState, 52);
