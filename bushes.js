@@ -26,8 +26,8 @@ function drawBushes(canopy = false) {
   for (const bush of bushes) {
     ctx.save();
     if (!canopy) {
-      ctx.fillStyle = "rgba(22, 101, 52, 0.34)";
-      ctx.strokeStyle = "rgba(74, 222, 128, 0.42)";
+      ctx.fillStyle = "rgba(202, 138, 4, 0.34)";
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(bush.x + bush.w / 2, bush.y + bush.h / 2, bush.w / 2, bush.h / 2, 0, 0, Math.PI * 2);
@@ -42,10 +42,10 @@ function drawBushes(canopy = false) {
         const wave = Math.sin(i * 2.1) * 7;
         const y = bush.y + bush.h * (0.32 + (i % 2) * 0.28) + wave;
         ctx.beginPath();
-        ctx.fillStyle = i % 2 ? "rgba(34, 139, 74, 0.75)" : "rgba(21, 112, 58, 0.78)";
+        ctx.fillStyle = i % 2 ? "rgba(234, 179, 8, 0.82)" : "rgba(202, 138, 4, 0.86)";
         ctx.ellipse(x, y, 22, 17, wave * 0.02, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "rgba(134, 239, 172, 0.28)";
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
         ctx.lineWidth = 1;
         ctx.stroke();
       }
