@@ -39,23 +39,25 @@ const obstacles = [
   { x: 700, y: 360, w: 210, h: 40 },
   { x: 800, y: 500, w: 50, h: 30 },
   { x: 560, y: 255, w: 30, h: 130 },
-  { x: 570, y: 520, w: 120, h:50 } 
+  { x: 570, y: 520, w: 120, h:40 } 
 ]
 
 const characterData = {
   blaze: {
     name: "Blaze",
     color: "#f97316",
-    speed: 250,
+    speed: 225,
     health: 100,
+    attackCooldown: 1,
     shotDamage: 20,
     superDamage: 75
   },
   nova: {
     name: "Nova",
     color: "#67e8f9",
-    speed: 350,
+    speed: 300,
     health: 80,
+    attackCooldown: 0.5,
     shotDamage: 15,
     superDamage: 60
   },
@@ -64,6 +66,7 @@ const characterData = {
     color: "#a78bfa",
     speed: 125,
     health: 150,
+    attackCooldown: 1.25,
     shotDamage: 30,
     superDamage: 90
   }
@@ -74,11 +77,11 @@ let selectedCharacter = "blaze";
 const player = {
   x: 0,
   y: 0,
-  radius: 22,
-  speed: 280,
-  health: 100,
-  maxHealth: 100,
-  attackCooldown: 2,
+  radius: 23,
+  speed: 180,
+  health: 150,
+  maxHealth: 150,
+  attackCooldown: 1,
   shotDelay: 0.22,
   superCooldown: 10,
   superDelay: 1.1,
