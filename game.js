@@ -33,14 +33,14 @@ const mapBounds = {
 };
 
 const obstacles = [
-  { x: 390, y: 150, w: 70, h: 40 },
+  { x: 395, y: 150, w: 70, h: 45 },
   { x: 700, y: 250, w: 40, h: 40 },
   { x: 420, y: 460, w: 120, h: 30 },
-  { x: 700, y: 360, w: 220, h: 40 },
+  { x: 700, y: 360, w: 210, h: 40 },
   { x: 800, y: 500, w: 50, h: 30 },
   { x: 560, y: 255, w: 30, h: 130 },
-  { x: 560, y: 500, w: 120, h:50} 
-];
+  { x: 570, y: 520, w: 120, h:50 } 
+]
 
 const characterData = {
   blaze: {
@@ -183,11 +183,11 @@ function spawnEnemy() {
     x: mapBounds.x + mapBounds.width - 120,
     y: mapBounds.y + mapBounds.height / 2,
     radius: 20,
-    health: 200,
-    maxHealth: 200,
-    speed: 150,
-    color: "#fb7185",
-    damage: 20,
+    health: 125,
+    maxHealth: 125,
+    speed: 145,
+    color: "#fb7175",
+    damage: 15,
     fireCooldown: 0.50,
     facingX: -1,
     facingY: 0
