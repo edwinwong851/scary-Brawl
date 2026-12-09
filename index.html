@@ -55,5 +55,52 @@
   <script src="super-joystick.js"></script>
   <script src="smarter-ai.js"></script>
   <script src="emotes.js"></script>
+
+  <script>
+    function startOrRestartMatch() {
+      try {
+        if (typeof applyCharacter === "function") applyCharacter();
+        if (typeof resetGame === "function") resetGame();
+        else {
+          if (typeof spawnEnemy === "function") spawnEnemy();
+          gameState = "playing";
+        }
+      } catch (error) {
+        console.error("Match start failed:", error);
+        if (typeof spawnEnemy === "function") spawnEnemy();
+        gameState = "playing";
+      }
+
+      const selectScreenElement = document.getElementById("selectScreen");
+      const gameOverScreenElement = document.getElementById("gameOverScreen");
+      if (selectScreenElement) {
+        selectScreenElement.classList.remove("visible");
+        selectScreenElement.classList.add("hidden");
+        selectScreenElement.style.display = "none";
+      }
+      if (gameOverScreenElement) {
+        gameOverScreenElement.classList.remove("visible");
+        gameOverScreenElement.classList.add("hidden");
+      }
+
+      if (typeof updateHud === "function") updateHud();
+      if (typeof render === "function") render();
+    }
+
+    ["startBtn", "restartBtn"].forEach((id) => {
+      const button = document.getElementById(id);
+      if (!button) return;
+      button.addEventListener("pointerup", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        startOrRestartMatch();
+      });
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        startOrRestartMatch();
+      });
+    });
+  </script>
 </body>
 </html>
