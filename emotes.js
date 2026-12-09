@@ -32,7 +32,7 @@ emotes.forEach((emote, index) => {
   button.setAttribute("aria-label", emote.label);
   button.textContent = emote.icon;
   button.addEventListener("pointerdown", (event) => {
-    event.preventEvent?.();
+    event.preventDefault?.();
     event.stopPropagation();
     showPlayerEmote(index);
   });
@@ -63,7 +63,11 @@ function drawPlayerEmote() {
   const bubbleHeight = 48;
 
   ctx.beginPath();
-  ctx.roundRect(-bubbleWidth / 2, -bubbleHeight / 2, bubbleWidth, bubbleHeight, 16);
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(-bubbleWidth / 2, -bubbleHeight / 2, bubbleWidth, bubbleHeight, 16);
+  } else {
+    ctx.rect(-bubbleWidth / 2, -bubbleHeight / 2, bubbleWidth, bubbleHeight);
+  }
   ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
   ctx.fill();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
@@ -107,39 +111,47 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// Make starting/restarting independent of the earlier button listeners.
-// Replacing the nodes removes stale listeners while preserving the controls.
-function bindMatchButton(id, fallbackMessage) {
-  const oldButton = document.getElementById(id);
-  if (!oldButton) return;
+// Capturing document click handling ensures Start Match/Play Again work even if
+// an earlier listener or a replaced button leaves stale references behind.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
 
-  const button = oldButton.cloneNode(true);
-  oldButton.replaceWith(button);
-  button.addEventListener("click", () => {
-    try {
-      if (typeof applyCharacter === "function") applyCharacter();
-      if (typeof resetGame === "function") {
-        resetGame();
-      } else {
-        throw new Error("resetGame is unavailable");
-      }
-    } catch (error) {
-      console.error(fallbackMessage, error);
-      if (typeof spawnEnemy === "function") spawnEnemy();
-      if (typeof player === "object") {
-        player.health = player.maxHealth;
-        player.superCharge = 0;
-      }
-      gameState = "playing";
+  const isStart = button.id === "startBtn";
+  const isRestart = button.id === "restartBtn";
+  if (!isStart && !isRestart) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  try {
+    if (typeof applyCharacter === "function") applyCharacter();
+    if (typeof resetGame === "function") {
+      resetGame();
+    } else {
+      throw new Error("resetGame is unavailable");
     }
-
-    const screen = id === "startBtn" ? selectScreen : gameOverScreen;
-    if (screen) {
-      screen.classList.add("hidden");
-      screen.classList.remove("visible");
+  } catch (error) {
+    console.error("Fallback match reset", error);
+    if (typeof spawnEnemy === "function") spawnEnemy();
+    if (typeof player === "object" && player) {
+      if (typeof player.maxHealth === "number") player.health = player.maxHealth;
+      player.superCharge = 0;
     }
-  });
-}
+    if (typeof projectiles !== "undefined") projectiles.length = 0;
+    if (typeof particles !== "undefined") particles.length = 0;
+    gameState = "playing";
+  }
 
-bindMatchButton("startBtn", "Unable to start match; using fallback reset");
-bindMatchButton("restartBtn", "Unable to restart match; using fallback reset");
+  const screenId = isStart ? "selectScreen" : "gameOverScreen";
+  const screen = document.getElementById(screenId);
+  if (screen) {
+    screen.classList.add("hidden");
+    screen.classList.remove("visible");
+  }
+
+  // Force a redraw if the animation loop was interrupted.
+  if (typeof render === "function") {
+    try { render(); } catch (renderError) { console.error(renderError); }
+  }
+}, true);
