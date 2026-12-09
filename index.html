@@ -12,74 +12,41 @@
     <canvas id="gameCanvas"></canvas>
 
     <div id="hud">
-      <div class="panel">
-        <span class="label">Health</span>
-        <span id="healthValue">100</span>
-      </div>
-      <div class="panel">
-        <span class="label">Enemy</span>
-        <span id="enemyValue">150</span>
-      </div>
-      <div class="panel">
-        <span class="label">Super</span>
-        <span id="superValue">0%</span>
-      </div>
+      <div class="panel"><span class="label">Health</span><span id="healthValue">100</span></div>
+      <div class="panel"><span class="label">Enemy</span><span id="enemyValue">125</span></div>
+      <div class="panel"><span class="label">Super</span><span id="superValue">0%</span></div>
+      <div class="panel wallet-panel"><span class="label">Wallet</span><span><b class="coin">●</b> <span id="coinValue">2500</span> &nbsp; <b class="gem">◆</b> <span id="gemValue">120</span></span></div>
     </div>
 
     <div id="mobileControls">
-      <div id="moveStick" class="touch-stick">
-        <div id="moveStickKnob" class="stick-knob"></div>
-      </div>
-
+      <div id="moveStick" class="touch-stick"><div id="moveStickKnob" class="stick-knob"></div></div>
       <div id="attackWrap">
-        <div id="attackStick" class="touch-stick action-stick">
-          <div id="attackStickKnob" class="stick-knob"></div>
-          <div class="stick-label">AIM</div>
-        </div>
-        <button id="superTapBtn" class="super-tap super-joystick" type="button" aria-label="Aim and use super ability">
-          <span class="super-joystick-knob" aria-hidden="true"></span>
-          <span class="super-joystick-label">SUPER</span>
-        </button>
+        <div id="attackStick" class="touch-stick action-stick"><div id="attackStickKnob" class="stick-knob"></div><div class="stick-label">AIM</div></div>
+        <button id="superTapBtn" class="super-tap super-joystick" type="button" aria-label="Use super ability"><span class="super-joystick-knob"></span><span class="super-joystick-label">SUPER</span></button>
       </div>
     </div>
 
     <div id="selectScreen" class="overlay visible">
-      <div class="card wide">
-        <h1>Choose Your Brawler</h1>
-
-        <div id="characterGrid" class="character-grid">
-          <button class="character-card selected" type="button" data-character="blaze">
-            <div class="avatar blaze"></div>
-            <h2>Blaze</h2>
-            <p>Fast striker</p>
-            <span>Speed can out-smart</span>
-          </button>
-
-          <button class="character-card" type="button" data-character="nova">
-            <div class="avatar nova"></div>
-            <h2>Nova</h2>
-            <p>Balanced shooter</p>
-            <span>Speed</span>
-          </button>
-
-          <button class="character-card" type="button" data-character="titan">
-            <div class="avatar titan"></div>
-            <h2>Titan</h2>
-            <p>Heavy bruiser</p>
-            <span>Slow and steady</span>
-          </button>
+      <div class="character-page">
+        <header class="shop-header">
+          <div><span class="eyebrow">SCARY BRAWL</span><h1>Character Vault</h1></div>
+          <div class="shop-wallet"><div><span class="coin">●</span> <strong id="shopCoins">2500</strong></div><div><span class="gem">◆</span> <strong id="shopGems">120</strong></div></div>
+        </header>
+        <div class="filter-row">
+          <button class="filter active" data-filter="all" type="button">All</button>
+          <button class="filter" data-filter="owned" type="button">Owned</button>
+          <button class="filter" data-filter="locked" type="button">Locked</button>
         </div>
-
-        <button id="startBtn" class="primary-btn" type="button">Start Match</button>
+        <div id="characterGrid" class="character-grid"></div>
+        <footer class="shop-footer">
+          <div id="selectedInfo"><strong>Blaze</strong><span>Selected</span></div>
+          <button id="startBtn" class="primary-btn" type="button">Start Match</button>
+        </footer>
       </div>
     </div>
 
     <div id="gameOverScreen" class="overlay hidden">
-      <div class="card">
-        <h1>Battle Over</h1>
-        <p id="finalStats">You won the arena.</p>
-        <button id="restartBtn" type="button">Play Again</button>
-      </div>
+      <div class="card"><h1>Battle Over</h1><p id="finalStats">You won the arena.</p><button id="restartBtn" type="button">Play Again</button></div>
     </div>
   </div>
 
@@ -87,7 +54,6 @@
   <script src="camera.js"></script>
   <script src="super-joystick.js"></script>
   <script src="smarter-ai.js"></script>
-  <script src="attack-aim.js"></script>
   <script src="emotes.js"></script>
 </body>
 </html>
