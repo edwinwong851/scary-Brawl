@@ -106,3 +106,40 @@ document.addEventListener("keydown", (event) => {
     showPlayerEmote(index);
   }
 });
+
+// Make starting/restarting independent of the earlier button listeners.
+// Replacing the nodes removes stale listeners while preserving the controls.
+function bindMatchButton(id, fallbackMessage) {
+  const oldButton = document.getElementById(id);
+  if (!oldButton) return;
+
+  const button = oldButton.cloneNode(true);
+  oldButton.replaceWith(button);
+  button.addEventListener("click", () => {
+    try {
+      if (typeof applyCharacter === "function") applyCharacter();
+      if (typeof resetGame === "function") {
+        resetGame();
+      } else {
+        throw new Error("resetGame is unavailable");
+      }
+    } catch (error) {
+      console.error(fallbackMessage, error);
+      if (typeof spawnEnemy === "function") spawnEnemy();
+      if (typeof player === "object") {
+        player.health = player.maxHealth;
+        player.superCharge = 0;
+      }
+      gameState = "playing";
+    }
+
+    const screen = id === "startBtn" ? selectScreen : gameOverScreen;
+    if (screen) {
+      screen.classList.add("hidden");
+      screen.classList.remove("visible");
+    }
+  });
+}
+
+bindMatchButton("startBtn", "Unable to start match; using fallback reset");
+bindMatchButton("restartBtn", "Unable to restart match; using fallback reset");
