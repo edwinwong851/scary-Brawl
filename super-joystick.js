@@ -56,3 +56,9 @@ function releaseSuperJoystick(event) {
 
 superJoystick.addEventListener("pointerup", releaseSuperJoystick);
 superJoystick.addEventListener("pointercancel", releaseSuperJoystick);
+
+// Load the mode-specific maps and match rules after the core game state exists.
+const gameModesScript = document.createElement("script");
+gameModesScript.src = "game-modes.js";
+gameModesScript.async = false;
+document.currentScript.after(gameModesScript);
