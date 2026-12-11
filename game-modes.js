@@ -111,36 +111,183 @@
   function teamOf(entity) { return entity === player ? 0 : entity.team; }
   function living(entity) { return entity === player ? player.health > 0 : entity.alive && entity.health > 0; }
   function getTargets(entity) { return [player, ...bots].filter(other => other !== entity && living(other) && (selectedMode === "solo" || selectedMode === "fuel" || teamOf(other) !== teamOf(entity))); }
+  function hasClearShot(fromX, fromY, toX, toY) {
+    const dx = toX - fromX, dy = toY - fromY;
+    const distance = Math.hypot(dx, dy);
+    const steps = Math.ceil(distance / 16);
+    for (let step = 1; step < steps; step++) {
+      const progress = step / steps;
+      if (wallHit(fromX + dx * progress, fromY + dy * progress, 4)) return false;
+    }
+    return true;
+  }
+  function botDirection(bot, desiredX, desiredY) {
+    const desiredLength = Math.hypot(desiredX, desiredY) || 1;
+    const baseAngle = Math.atan2(desiredY, desiredX);
+    const offsets = [0, .45, -.45, .9, -.9, 1.4, -1.4, 2.2, -2.2, Math.PI];
+    let best = { x: desiredX / desiredLength, y: desiredY / desiredLength };
+    let bestScore = -Infinity;
+
+    for (const offset of offsets) {
+      const angle = baseAngle + offset;
+      const directionX = Math.cos(angle), directionY = Math.sin(angle);
+      let score = (directionX * desiredX + directionY * desiredY) / desiredLength;
+      let clearDistance = 60;
+      for (let step = 1; step <= 6; step++) {
+        const distance = step * 10;
+        if (wallHit(bot.x + directionX * distance, bot.y + directionY * distance, bot.radius)) {
+          clearDistance = distance - 10;
+          break;
+        }
+      }
+      score += clearDistance / 60;
+      if (clearDistance < 20) score -= 2;
+      for (const other of bots) {
+        if (other === bot || !living(other)) continue;
+        const separation = Math.hypot(bot.x + directionX * 30 - other.x, bot.y + directionY * 30 - other.y);
+        const minimumSeparation = bot.radius + other.radius + 12;
+        if (separation < minimumSeparation) score -= (minimumSeparation - separation) / 20;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: directionX, y: directionY };
+      }
+    }
+    return best;
+  }
+  function botDodgeVector(bot) {
+    let dodgeX = 0, dodgeY = 0;
+    for (const shot of projectiles) {
+      if (shot.owner !== "player" && (shot.owner !== "bot" || shot.team === bot.team)) continue;
+      const speedSquared = shot.vx * shot.vx + shot.vy * shot.vy;
+      if (speedSquared < 1) continue;
+      const offsetX = bot.x - shot.x, offsetY = bot.y - shot.y;
+      const time = (offsetX * shot.vx + offsetY * shot.vy) / speedSquared;
+      if (time < 0 || time > .55) continue;
+      const awayX = bot.x - (shot.x + shot.vx * time);
+      const awayY = bot.y - (shot.y + shot.vy * time);
+      const clearance = Math.hypot(awayX, awayY);
+      const safeDistance = bot.radius + shot.radius + 24;
+      if (clearance >= safeDistance) continue;
+      const urgency = (safeDistance - clearance) / safeDistance;
+      if (clearance > .001) {
+        dodgeX += awayX / clearance * urgency * 2;
+        dodgeY += awayY / clearance * urgency * 2;
+      } else {
+        const speed = Math.sqrt(speedSquared);
+        dodgeX += -shot.vy / speed * urgency * 2;
+        dodgeY += shot.vx / speed * urgency * 2;
+      }
+    }
+    return { x: dodgeX, y: dodgeY };
+  }
+  function moveBot(bot, targetX, targetY, dt, speed = bot.speed) {
+    const desiredX = targetX - bot.x, desiredY = targetY - bot.y;
+    if (Math.hypot(desiredX, desiredY) < 3) return;
+    const dodge = botDodgeVector(bot);
+    const direction = botDirection(bot, desiredX + dodge.x * 80, desiredY + dodge.y * 80);
+    moveEntity(bot, direction.x, direction.y, dt, speed);
+  }
+  function updateTrackedVelocity(entity, dt) {
+    if (dt > 0 && Number.isFinite(entity._aiLastX)) {
+      const vx = (entity.x - entity._aiLastX) / dt;
+      const vy = (entity.y - entity._aiLastY) / dt;
+      const speed = Math.hypot(vx, vy);
+      const scale = speed > 320 ? 320 / speed : 1;
+      entity._aiVx = vx * scale;
+      entity._aiVy = vy * scale;
+    } else {
+      entity._aiVx = 0;
+      entity._aiVy = 0;
+    }
+    entity._aiLastX = entity.x;
+    entity._aiLastY = entity.y;
+  }
   function fireAt(shooter, target) {
-    const direction = normalize(target.x - shooter.x, target.y - shooter.y);
+    const speed = shooter === player ? 620 : 430;
+    const flightTime = Math.min(Math.hypot(target.x - shooter.x, target.y - shooter.y) / speed, .55);
+    const aimX = target.x + (target._aiVx || 0) * flightTime;
+    const aimY = target.y + (target._aiVy || 0) * flightTime;
+    const direction = normalize(aimX - shooter.x, aimY - shooter.y);
+    const muzzleX = shooter.x + direction.x * 28;
+    const muzzleY = shooter.y + direction.y * 28;
+    if (!hasClearShot(muzzleX, muzzleY, aimX, aimY)) return false;
     shooter.facingX = direction.x; shooter.facingY = direction.y;
-    createProjectile(shooter === player ? "player" : "bot", shooter.x+direction.x*28, shooter.y+direction.y*28, direction.x,direction.y, shooter === player ? 620 : 430, shooter.shotDamage || player.shotDamage || 16, shooter === player ? "#facc15" : shooter.color, 7);
+    createProjectile(shooter === player ? "player" : "bot", muzzleX, muzzleY, direction.x,direction.y, speed, shooter.shotDamage || player.shotDamage || 16, shooter === player ? "#facc15" : shooter.color, 7);
     const shot = projectiles[projectiles.length-1];
     shot.shooter = shooter;
     shot.team = teamOf(shooter);
+    return true;
   }
   function updateBots(dt) {
+    updateTrackedVelocity(player, dt);
+    for (const bot of bots) updateTrackedVelocity(bot, dt);
     for (const bot of bots) {
       if (!bot.alive) continue;
       bot.attackCooldown -= dt;
-      let target = null;
       if (selectedMode === "soccer") {
-        const toBall = Math.hypot(soccerBall.x-bot.x,soccerBall.y-bot.y);
-        if (toBall > 38) moveEntity(bot, (soccerBall.x-bot.x)/(toBall||1), (soccerBall.y-bot.y)/(toBall||1), dt, bot.speed*1.12);
-        else { soccerBall.vx += (teamOf(bot) === 0 ? 1 : -1)*95*dt; soccerBall.vy += (mapBounds.y+mapBounds.height/2-bot.y)*.4*dt; }
+        const teammates = bots.filter(other => other.alive && other.team === bot.team);
+        const chaser = teammates.reduce((closest, other) =>
+          Math.hypot(other.x - soccerBall.x, other.y - soccerBall.y) <
+          Math.hypot(closest.x - soccerBall.x, closest.y - soccerBall.y) ? other : closest, teammates[0]);
+        const attackDirection = bot.team === 0 ? 1 : -1;
+        if (bot === chaser) {
+          const toBall = Math.hypot(soccerBall.x-bot.x,soccerBall.y-bot.y);
+          if (toBall > 30) moveBot(bot, soccerBall.x, soccerBall.y, dt, bot.speed * 1.12);
+          else {
+            soccerBall.vx += attackDirection * 125 * dt;
+            soccerBall.vy += (mapBounds.y + mapBounds.height / 2 - soccerBall.y) * .12 * dt;
+          }
+        } else {
+          const lane = teammates.indexOf(bot) === 0 ? -1 : 1;
+          const defending = (soccerBall.x - (mapBounds.x + mapBounds.width / 2)) * attackDirection < -80;
+          const goalX = bot.team === 0 ? mapBounds.x + 115 : mapBounds.x + mapBounds.width - 115;
+          const supportX = soccerBall.x - attackDirection * (defending ? 165 : 105);
+          const targetX = clamp(defending ? goalX : supportX, mapBounds.x + 60, mapBounds.x + mapBounds.width - 60);
+          const targetY = clamp(soccerBall.y + lane * 95, mapBounds.y + 55, mapBounds.y + mapBounds.height - 55);
+          moveBot(bot, targetX, targetY, dt);
+        }
         continue;
       }
+      let target = null;
       if (selectedMode === "fuel") {
-        const drop = fuelDrops.sort((a,b)=>Math.hypot(a.x-bot.x,a.y-bot.y)-Math.hypot(a.x-bot.x,a.y-bot.y))[0];
+        const drop = fuelDrops.reduce((closest, candidate) =>
+          !closest || Math.hypot(candidate.x - bot.x, candidate.y - bot.y) <
+          Math.hypot(closest.x - bot.x, closest.y - bot.y) ? candidate : closest, null);
         target = drop || {x:mapBounds.x+mapBounds.width/2,y:mapBounds.y+mapBounds.height/2};
       } else {
-        const targets = getTargets(bot).sort((a,b)=>Math.hypot(a.x-bot.x,a.y-bot.y)-Math.hypot(b.x-bot.x,b.y-bot.y));
+        const targets = getTargets(bot).sort((a,b) => {
+          const aDistance = Math.hypot(a.x-bot.x,a.y-bot.y);
+          const bDistance = Math.hypot(b.x-bot.x,b.y-bot.y);
+          const aBlocked = hasClearShot(bot.x,bot.y,a.x,a.y) ? 0 : 1;
+          const bBlocked = hasClearShot(bot.x,bot.y,b.x,b.y) ? 0 : 1;
+          return aBlocked - bBlocked || aDistance - bDistance;
+        });
         target = targets[0];
       }
       if (!target) continue;
       const dx=target.x-bot.x,dy=target.y-bot.y,distance=Math.hypot(dx,dy)||1;
-      if (selectedMode === "fuel" || distance > 235) moveEntity(bot,dx/distance,dy/distance,dt,bot.speed);
-      if (selectedMode !== "fuel" && distance < 440 && bot.attackCooldown <= 0) { fireAt(bot,target); bot.attackCooldown = 1.05+Math.random()*.6; }
+      if (selectedMode === "fuel") {
+        if (distance > bot.radius + 12) moveBot(bot, target.x, target.y, dt);
+        continue;
+      }
+      const clearShot = hasClearShot(bot.x, bot.y, target.x, target.y);
+      if (!clearShot || distance > 300) {
+        moveBot(bot, target.x, target.y, dt);
+      } else if (distance < 205) {
+        moveBot(bot, bot.x - dx / distance * 100, bot.y - dy / distance * 100, dt);
+      } else {
+        bot.strafeTimer = (bot.strafeTimer || 0) - dt;
+        if (bot.strafeTimer <= 0) {
+          bot.strafeSign = Math.random() < .5 ? -1 : 1;
+          bot.strafeTimer = 1 + Math.random() * 1.3;
+        }
+        moveBot(bot, bot.x - dy / distance * bot.strafeSign * 90, bot.y + dx / distance * bot.strafeSign * 90, dt, bot.speed * .72);
+      }
+      if (distance < 440 && bot.attackCooldown <= 0) {
+        if (fireAt(bot, target)) bot.attackCooldown = 1.05 + Math.random() * .6;
+        else bot.attackCooldown = .18;
+      }
     }
   }
   function nearestLivingTarget(shooter) {
