@@ -2,9 +2,9 @@
 (() => {
   const MODES = {
     solo: { label: "Solo Showdown", description: "You vs 9 bots · last fighter standing", seconds: 150 },
-    teams: { label: "3 vs 3", description: "Team up with two bots · respawn at your team's pods", seconds: 120 },
-    fuel: { label: "Fuel Grab", description: "Collect fuel from the center tank · teams respawn at their pods", seconds: 90 },
-    soccer: { label: "Soccer", description: "Dribble the ball into the other team's goal · respawn at your pod", seconds: 120 }
+    teams: { label: "3 vs 3", description: "Team up with two bots · respawn at your team's pods · friendly fire on", seconds: 120 },
+    fuel: { label: "Fuel Grab", description: "Collect fuel from the center tank · friendly fire on", seconds: 90 },
+    soccer: { label: "Soccer", description: "Dribble the ball into the other team's goal · friendly fire on", seconds: 120 }
   };
   const RESPAWN_DELAY = 3;
   const SPAWN_SHIELD_DURATION = 1.25;
@@ -164,7 +164,7 @@
   function botDodgeVector(bot) {
     let dodgeX = 0, dodgeY = 0;
     for (const shot of projectiles) {
-      if (shot.owner !== "player" && (shot.owner !== "bot" || shot.team === bot.team)) continue;
+      if (shot.shooter === bot) continue;
       const speedSquared = shot.vx * shot.vx + shot.vy * shot.vy;
       if (speedSquared < 1) continue;
       const offsetX = bot.x - shot.x, offsetY = bot.y - shot.y;
@@ -303,7 +303,11 @@
     for(let i=projectiles.length-1;i>=0;i--){
       const shot=projectiles[i]; shot.x+=shot.vx*dt; shot.y+=shot.vy*dt; shot.life-=dt;
       if(wallHit(shot.x,shot.y,shot.radius)){ projectiles.splice(i,1); continue; }
-      const targets=[player,...bots].filter(target=>target!==shot.shooter&&living(target)&&(selectedMode==="solo"||selectedMode==="fuel"||teamOf(target)!==shot.team));
+      if (!shot.shooter && shot.owner === "player") {
+        shot.shooter = player;
+        shot.team = teamOf(player);
+      }
+      const targets=[player,...bots].filter(target=>target!==shot.shooter&&living(target));
       const hit=targets.find(target=>Math.hypot(shot.x-target.x,shot.y-target.y)<shot.radius+target.radius);
       if(hit){if(hit.spawnShield<=0){hit.health-=shot.damage;if(hit!==player&&hit.health<=0)hit.alive=false;}particlesBurst(shot.x,shot.y,hit.spawnShield>0?"#67e8f9":shot.color,7);projectiles.splice(i,1);continue;}
       if(shot.life<=0)projectiles.splice(i,1);
