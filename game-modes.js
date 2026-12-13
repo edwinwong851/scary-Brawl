@@ -2,10 +2,12 @@
 (() => {
   const MODES = {
     solo: { label: "Solo Showdown", description: "You vs 9 bots · last fighter standing", seconds: 150 },
-    teams: { label: "3 vs 3", description: "Team up with two bots and battle a rival trio", seconds: 120 },
-    fuel: { label: "Fuel Grab", description: "Collect fuel from the center tank · most fuel wins", seconds: 90 },
-    soccer: { label: "Soccer", description: "Dribble the ball into the other team's goal", seconds: 120 }
+    teams: { label: "3 vs 3", description: "Team up with two bots · respawn at your team's pods", seconds: 120 },
+    fuel: { label: "Fuel Grab", description: "Collect fuel from the center tank · teams respawn at their pods", seconds: 90 },
+    soccer: { label: "Soccer", description: "Dribble the ball into the other team's goal · respawn at your pod", seconds: 120 }
   };
+  const RESPAWN_DELAY = 3;
+  const SPAWN_SHIELD_DURATION = 1.25;
   const layouts = {
     solo: { width: 1160, height: 600, floor: "#263b31", accent: "#86efac", obstacles: [[310,155,90,44],[480,300,42,110],[650,155,90,44],[820,300,42,110],[310,405,90,44],[650,405,90,44],[1000,155,42,80],[1000,365,42,80]] },
     teams: { width: 1160, height: 600, floor: "#28364a", accent: "#93c5fd", obstacles: [[360,145,54,110],[360,345,54,110],[520,260,120,80],[700,145,54,110],[700,345,54,110],[850,260,100,80]] },
@@ -65,10 +67,12 @@
     obstacles.splice(0, obstacles.length, ...layout.obstacles.map(([x,y,w,h]) => ({x:x+60,y:y+60,w,h})));
     player.x = mapBounds.x + 120;
     player.y = mapBounds.y + mapBounds.height / 2;
+    player.spawnX = player.x;
+    player.spawnY = player.y;
   }
   function makeBot(team, x, y, index) {
     const color = selectedMode === "teams" || selectedMode === "soccer" ? (team === 0 ? "#60a5fa" : "#fb7185") : ["#fb7185", "#a78bfa", "#facc15", "#2dd4bf", "#f97316"][index % 5];
-    return { x, y, radius: 19, speed: 128 + (index % 3) * 9, health: 100, maxHealth: 100, shotDamage: 11, damage: 11, attackCooldown: .3 + Math.random(), facingX: team === 0 ? 1 : -1, facingY: 0, color, team, alive: true, index };
+    return { x, y, spawnX: x, spawnY: y, radius: 19, speed: 128 + (index % 3) * 9, health: 100, maxHealth: 100, shotDamage: 11, damage: 11, attackCooldown: .3 + Math.random(), facingX: team === 0 ? 1 : -1, facingY: 0, color, team, alive: true, index, respawnTimer: null, spawnShield: 0 };
   }
   function spawnBots() {
     const cx = mapBounds.x + mapBounds.width / 2, cy = mapBounds.y + mapBounds.height / 2;
@@ -91,6 +95,8 @@
     player.superCharge = 0;
     player.attackCooldown = 0;
     player.superCooldown = 1;
+    player.respawnTimer = null;
+    player.spawnShield = 0;
     player.facingX = 1; player.facingY = 0;
     spawnBots();
     modeTime = MODES[selectedMode].seconds;
@@ -297,10 +303,39 @@
     for(let i=projectiles.length-1;i>=0;i--){
       const shot=projectiles[i]; shot.x+=shot.vx*dt; shot.y+=shot.vy*dt; shot.life-=dt;
       if(wallHit(shot.x,shot.y,shot.radius)){ projectiles.splice(i,1); continue; }
-      const targets=[player,...bots].filter(target=>target!==shot.shooter&&living(target)&& (selectedMode==="solo"||selectedMode==="fuel"||teamOf(target)!==shot.team));
+      const targets=[player,...bots].filter(target=>target!==shot.shooter&&living(target)&&(selectedMode==="solo"||selectedMode==="fuel"||teamOf(target)!==shot.team));
       const hit=targets.find(target=>Math.hypot(shot.x-target.x,shot.y-target.y)<shot.radius+target.radius);
-      if(hit){hit.health-=shot.damage;particlesBurst(shot.x,shot.y,shot.color,7);if(hit!==player&&hit.health<=0)hit.alive=false;projectiles.splice(i,1);continue;}
+      if(hit){if(hit.spawnShield<=0){hit.health-=shot.damage;if(hit!==player&&hit.health<=0)hit.alive=false;}particlesBurst(shot.x,shot.y,hit.spawnShield>0?"#67e8f9":shot.color,7);projectiles.splice(i,1);continue;}
       if(shot.life<=0)projectiles.splice(i,1);
+    }
+  }
+  function updateRespawns(dt) {
+    for (const entity of [player, ...bots]) {
+      entity.spawnShield = Math.max(0, (entity.spawnShield || 0) - dt);
+      const knockedOut = entity === player ? entity.health <= 0 : !entity.alive || entity.health <= 0;
+      if (!knockedOut) continue;
+
+      if (entity.respawnTimer === null || entity.respawnTimer === undefined) {
+        entity.respawnTimer = RESPAWN_DELAY;
+        if (entity !== player) entity.alive = false;
+        particlesBurst(entity.x, entity.y, entity.color || "#60a5fa", 12);
+      }
+
+      entity.respawnTimer -= dt;
+      if (entity.respawnTimer > 0) continue;
+
+      entity.x = entity.spawnX;
+      entity.y = entity.spawnY;
+      entity.health = entity.maxHealth;
+      entity.attackCooldown = .45;
+      entity.facingX = entity.team === 1 ? -1 : 1;
+      entity.facingY = 0;
+      entity.alive = true;
+      entity.respawnTimer = null;
+      entity.spawnShield = SPAWN_SHIELD_DURATION;
+      entity._aiLastX = entity.x;
+      entity._aiLastY = entity.y;
+      particlesBurst(entity.x, entity.y, entity.color || "#60a5fa", 18);
     }
   }
   function dropFuel() {
@@ -320,7 +355,7 @@
     const ball=soccerBall;
     const moveX=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+moveStickState.x;
     const moveY=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+moveStickState.y;
-    if(Math.hypot(player.x-ball.x,player.y-ball.y)<player.radius+ball.radius+14 && (moveX||moveY)){
+    if(living(player)&&Math.hypot(player.x-ball.x,player.y-ball.y)<player.radius+ball.radius+14 && (moveX||moveY)){
       const direction=normalize(moveX,moveY);ball.vx+=direction.x*430*dt;ball.vy+=direction.y*430*dt;
     }
     ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
@@ -334,11 +369,12 @@
   }
   function modeUpdate(dt) {
     if(gameState!=="playing"||modeOver)return;
-    updatePlayer(dt);
+    if (living(player)) updatePlayer(dt);
     updateBots(dt);
     if(selectedMode==="fuel")updateFuel(dt);
     if(selectedMode==="soccer")updateSoccer(dt);
     updateModeProjectiles(dt);
+    if (selectedMode !== "solo") updateRespawns(dt);
     for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
     modeClock+=dt; modeTime=Math.max(0,MODES[selectedMode].seconds-modeClock);
     if(selectedMode==="solo"&&bots.filter(bot=>bot.alive).length===0)finishMode(true,"Showdown champion!");
@@ -350,7 +386,7 @@
       else if(selectedMode==="fuel")finishMode(fuelScore[0]>=fuelScore[1],"Fuel Grab finished.");
       else finishMode(soccerScore[0]>=soccerScore[1],"Soccer match finished.");
     }
-    if(player.health<=0)finishMode(false,"You were knocked out.");
+    if(selectedMode==="solo"&&player.health<=0)finishMode(false,"You were knocked out.");
     updateHud();
   }
   let modeTime = 0;
@@ -385,9 +421,38 @@
     for(const obstacle of obstacles){ctx.fillStyle=selectedMode==="soccer"?"#365f43":"#334b62";ctx.fillRect(obstacle.x,obstacle.y,obstacle.w,obstacle.h);ctx.strokeStyle=layout.accent;ctx.lineWidth=2;ctx.strokeRect(obstacle.x,obstacle.y,obstacle.w,obstacle.h);}
     ctx.restore();ctx.strokeStyle=layout.accent;ctx.lineWidth=4;ctx.strokeRect(mapBounds.x,mapBounds.y,mapBounds.width,mapBounds.height);
   }
+  function drawRespawnPods() {
+    if (selectedMode === "solo") return;
+    for (const entity of [player, ...bots]) {
+      const active = entity.respawnTimer !== null && entity.respawnTimer !== undefined;
+      const color = entity.team === 1 ? "#fb7185" : "#60a5fa";
+      const x = entity.spawnX, y = entity.spawnY;
+      ctx.save();
+      ctx.globalAlpha = active ? .95 : .35;
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = active ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (active ? 1 - entity.respawnTimer / RESPAWN_DELAY : 1));
+      ctx.strokeStyle = active ? "#facc15" : color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 9px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(active ? `${Math.ceil(entity.respawnTimer)}s` : "POD", x, y + 3);
+      ctx.restore();
+    }
+  }
   function drawEntity(entity,isPlayer=false){if(!living(entity))return;ctx.save();ctx.translate(entity.x,entity.y);ctx.rotate(Math.atan2(entity.facingY||0,entity.facingX||1));ctx.fillStyle=entity.color||"#f97316";ctx.beginPath();ctx.moveTo(entity.radius*1.05,0);ctx.lineTo(-entity.radius*.78,-entity.radius*.9);ctx.lineTo(-entity.radius*.78,entity.radius*.9);ctx.closePath();ctx.fill();ctx.strokeStyle=isPlayer?"#fff":"rgba(255,255,255,.7)";ctx.lineWidth=isPlayer?3:2;ctx.stroke();ctx.restore();
+    if(entity.spawnShield>0){ctx.beginPath();ctx.arc(entity.x,entity.y,entity.radius+6,0,Math.PI*2);ctx.strokeStyle="#67e8f9";ctx.lineWidth=3;ctx.stroke();}
     if(!isPlayer){ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(entity.x-18,entity.y-entity.radius-10,36,4);ctx.fillStyle=entity.team===0?"#60a5fa":"#22c55e";ctx.fillRect(entity.x-18,entity.y-entity.radius-10,36*Math.max(0,entity.health/entity.maxHealth),4);}}
   function modeRender(){drawField();for(const shot of projectiles){ctx.fillStyle=shot.color;ctx.beginPath();ctx.arc(shot.x,shot.y,shot.radius,0,Math.PI*2);ctx.fill();}
+    drawRespawnPods();
     for(const p of particles){ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);}ctx.globalAlpha=1;
     if(selectedMode==="fuel"){for(const drop of fuelDrops){ctx.fillStyle="#fbbf24";ctx.shadowColor="#fbbf24";ctx.shadowBlur=14;ctx.beginPath();ctx.arc(drop.x,drop.y,10,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#422006";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.fillText("F",drop.x,drop.y+4);}}
     if(selectedMode==="soccer"&&soccerBall){ctx.fillStyle="#fff";ctx.strokeStyle="#111827";ctx.lineWidth=2;ctx.beginPath();ctx.arc(soccerBall.x,soccerBall.y,soccerBall.radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#111827";ctx.beginPath();ctx.arc(soccerBall.x,soccerBall.y,5,0,Math.PI*2);ctx.fill();}
