@@ -225,6 +225,18 @@
     shot.team = teamOf(shooter);
     return true;
   }
+  function attackNearbyOpponent(bot) {
+    const target = getTargets(bot).sort((a, b) => {
+      const aDistance = Math.hypot(a.x - bot.x, a.y - bot.y);
+      const bDistance = Math.hypot(b.x - bot.x, b.y - bot.y);
+      const aBlocked = hasClearShot(bot.x, bot.y, a.x, a.y) ? 0 : 1;
+      const bBlocked = hasClearShot(bot.x, bot.y, b.x, b.y) ? 0 : 1;
+      return aBlocked - bBlocked || aDistance - bDistance;
+    })[0];
+    if (!target || bot.attackCooldown > 0 || Math.hypot(target.x - bot.x, target.y - bot.y) >= 440) return;
+    if (fireAt(bot, target)) bot.attackCooldown = 1.05 + Math.random() * .6;
+    else bot.attackCooldown = .18;
+  }
   function updateBots(dt) {
     updateTrackedVelocity(player, dt);
     for (const bot of bots) updateTrackedVelocity(bot, dt);
@@ -253,6 +265,7 @@
           const targetY = clamp(soccerBall.y + lane * 95, mapBounds.y + 55, mapBounds.y + mapBounds.height - 55);
           moveBot(bot, targetX, targetY, dt);
         }
+        attackNearbyOpponent(bot);
         continue;
       }
       let target = null;
@@ -275,6 +288,7 @@
       const dx=target.x-bot.x,dy=target.y-bot.y,distance=Math.hypot(dx,dy)||1;
       if (selectedMode === "fuel") {
         if (distance > bot.radius + 12) moveBot(bot, target.x, target.y, dt);
+        attackNearbyOpponent(bot);
         continue;
       }
       const clearShot = hasClearShot(bot.x, bot.y, target.x, target.y);
