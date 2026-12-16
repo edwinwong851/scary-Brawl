@@ -31,8 +31,8 @@ const palette = ["#f97316", "#67e8f9", "#a78bfa", "#fb7185", "#7dd3fc", "#34d399
 const characterData = {};
 names.forEach((name, i) => {
   const tier = 1 + Math.floor(i / 10);
-  const coinCost = i < 3 ? 0 : i < 10 ? 250 + i * 150 : i < 30 ? 1000 + i * 250 : 3000 + i * 400;
-  const gemCost = i < 10 ? 0 : i < 25 ? 20 + (i % 5) * 5 : 60 + (i % 8) * 15;
+  const coinCost = i < 3 ? 0 : (i < 10 ? 250 + i * 150 : i < 30 ? 1000 + i * 250 : 3000 + i * 400) * 3;
+  const gemCost = i < 10 ? 0 : (i < 25 ? 20 + (i % 5) * 5 : 60 + (i % 8) * 15) * 2;
   characterData[name.toLowerCase().replace(/[^a-z]/g, "")] = {
     name, color: palette[i % palette.length], speed: 155 + (i * 7) % 170,
     health: 80 + (i * 11) % 100, shotDamage: 12 + (i * 3) % 24,
@@ -44,10 +44,11 @@ try { storedSave = JSON.parse(localStorage.getItem("scaryBrawlSave") || "{}") ||
 let coins = Number.isFinite(storedSave.coins) ? storedSave.coins : 2500;
 let gems = Number.isFinite(storedSave.gems) ? storedSave.gems : 120;
 const owned = new Set(Array.isArray(storedSave.owned) ? storedSave.owned : ["blaze", "nova", "titan"]);
+const ownedEmotes = new Set(Array.isArray(storedSave.ownedEmotes) ? storedSave.ownedEmotes.filter(id => typeof id === "string") : ["happy", "angry", "wave", "laugh"]);
 ["blaze", "nova", "titan"].forEach(id => owned.add(id));
 let selectedCharacter = characterData[storedSave.selectedCharacter] && owned.has(storedSave.selectedCharacter) ? storedSave.selectedCharacter : "blaze";
 function save() {
-  try { localStorage.setItem("scaryBrawlSave", JSON.stringify({ coins, gems, owned: [...owned], selectedCharacter })); } catch (error) { console.warn("Could not save game data", error); }
+  try { localStorage.setItem("scaryBrawlSave", JSON.stringify({ coins, gems, owned: [...owned], ownedEmotes: [...ownedEmotes], selectedCharacter })); } catch (error) { console.warn("Could not save game data", error); }
 }
 function updateWallet() {
   document.getElementById("coinValue").textContent = coins;
@@ -56,6 +57,40 @@ function updateWallet() {
   document.getElementById("shopGems").textContent = gems;
   save();
 }
+function openTreasureChest() {
+  const chestStatus = document.getElementById("chestStatus");
+  if (coins < 1000 || gems < 20) {
+    chestStatus.textContent = "Need 1,000 coins and 20 gems to open.";
+    return;
+  }
+  if (typeof window.getUnownedEmotes !== "function" || typeof window.refreshEmotePanel !== "function") {
+    throw new Error("Emote rewards are unavailable; the chest was not opened.");
+  }
+
+  const unownedEmotes = window.getUnownedEmotes();
+  coins -= 1000;
+  gems -= 20;
+  const coinReward = 350 + Math.floor(Math.random() * 301);
+  const gemReward = 8 + Math.floor(Math.random() * 8);
+  coins += coinReward;
+  gems += gemReward;
+
+  let emoteReward = "";
+  if (unownedEmotes.length) {
+    const emote = unownedEmotes[Math.floor(Math.random() * unownedEmotes.length)];
+    ownedEmotes.add(emote.id);
+    emoteReward = ` New emote: ${emote.label} ${emote.icon}.`;
+    window.refreshEmotePanel();
+  } else {
+    const bonusGems = 5;
+    gems += bonusGems;
+    emoteReward = ` All emotes collected; bonus +${bonusGems} gems.`;
+  }
+
+  updateWallet();
+  chestStatus.textContent = `Chest opened: +${coinReward} coins, +${gemReward} gems.${emoteReward}`;
+}
+document.getElementById("openChestBtn").addEventListener("click", openTreasureChest);
 function buildCharacterPage(filter = "all") {
   const grid = document.getElementById("characterGrid");
   grid.replaceChildren();

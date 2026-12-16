@@ -1,8 +1,16 @@
 const emotes = [
-  { icon: "😃", label: "Happy" },
-  { icon: "😠", label: "Angry" },
-  { icon: "👋", label: "Wave" },
-  { icon: "😂", label: "Laugh" }
+  { id: "happy", icon: "😃", label: "Happy" },
+  { id: "angry", icon: "😠", label: "Angry" },
+  { id: "wave", icon: "👋", label: "Wave" },
+  { id: "laugh", icon: "😂", label: "Laugh" },
+  { id: "heart", icon: "💖", label: "Heart" },
+  { id: "shocked", icon: "😱", label: "Shocked" },
+  { id: "thumbsup", icon: "👍", label: "Thumbs Up" },
+  { id: "skull", icon: "💀", label: "Skull" },
+  { id: "celebrate", icon: "🎉", label: "Celebrate" },
+  { id: "fire", icon: "🔥", label: "Fire" },
+  { id: "crown", icon: "👑", label: "Crown" },
+  { id: "cry", icon: "😭", label: "Cry" }
 ];
 
 const playerEmote = {
@@ -14,7 +22,7 @@ const playerEmote = {
 
 function showPlayerEmote(index) {
   if (typeof gameState !== "undefined" && gameState !== "playing") return;
-  if (playerEmote.cooldown > 0 || !emotes[index]) return;
+  if (playerEmote.cooldown > 0 || !emotes[index] || !ownedEmotes.has(emotes[index].id)) return;
   playerEmote.text = emotes[index].icon;
   playerEmote.life = playerEmote.duration;
   playerEmote.cooldown = 0.35;
@@ -28,9 +36,7 @@ emotes.forEach((emote, index) => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "emote-button";
-  button.title = `${emote.label} (${index + 1})`;
-  button.setAttribute("aria-label", emote.label);
-  button.textContent = emote.icon;
+  button.dataset.emoteId = emote.id;
   button.addEventListener("pointerdown", (event) => {
     event.preventDefault?.();
     event.stopPropagation();
@@ -40,6 +46,21 @@ emotes.forEach((emote, index) => {
 });
 
 document.getElementById("gameShell").appendChild(emotePanel);
+
+function refreshEmotePanel() {
+  emotePanel.querySelectorAll(".emote-button").forEach((button, index) => {
+    const emote = emotes[index];
+    const unlocked = ownedEmotes.has(emote.id);
+    button.disabled = !unlocked;
+    button.classList.toggle("locked", !unlocked);
+    button.title = unlocked ? `${emote.label} (${index + 1})` : `${emote.label} — open a chest to unlock`;
+    button.setAttribute("aria-label", unlocked ? emote.label : `${emote.label}, locked`);
+    button.textContent = unlocked ? emote.icon : "🔒";
+  });
+}
+window.getUnownedEmotes = () => emotes.filter(emote => !ownedEmotes.has(emote.id));
+window.refreshEmotePanel = refreshEmotePanel;
+refreshEmotePanel();
 
 function drawPlayerEmote() {
   if (playerEmote.life <= 0 || !playerEmote.text) return;
