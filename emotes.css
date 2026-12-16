@@ -28,7 +28,55 @@
   background: rgba(30, 41, 59, 0.95);
 }
 
+.emote-button.locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.emote-button:disabled {
+  pointer-events: none;
+}
+
+.chest-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  margin-bottom: 8px;
+}
+
+.chest-btn {
+  padding: 9px 13px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #92400e, #d97706);
+  color: #fff7ed;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chest-btn:hover {
+  background: linear-gradient(135deg, #b45309, #f59e0b);
+}
+
+#chestStatus {
+  max-width: 290px;
+  color: #fde68a;
+  font-size: 12px;
+}
+
 @media (max-width: 700px) {
+  .chest-action {
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+  }
+
+  #chestStatus {
+    max-width: none;
+    text-align: center;
+  }
+
   #emotePanel {
     right: 10px;
     top: 76px;
